@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>نظام تسجيل حضور وانصراف الموظفين</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">⏱</div>
+          <div>
+            <h1>نظام حضور الموظفين</h1>
+            <p class="brand-sub">شاشة تسجيل الحضور والانصراف والمتابعة اليومية</p>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="الأقسام الرئيسية">
+          <button class="tab-btn active" data-tab="kiosk">شاشة التسجيل</button>
+          <button class="tab-btn" data-tab="history">سجل الحضور</button>
+          <button class="tab-btn" data-tab="employees">الموظفون</button>
+        </nav>
+
+        <div class="status-pill" id="dbStatusBadge">
+          <span class="dot"></span>
+          <span id="dbStatusText">جاري التحقق...</span>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- TAB 1: KIOSK / TODAY -->
+        <section id="tab-kiosk" class="tab-panel active">
+          <div class="kiosk-grid">
+            <!-- Clock & Action Card -->
+            <div class="card clock-card">
+              <div class="clock-header">
+                <div>
+                  <span class="badge-soft">التوقيت الحالي</span>
+                  <div class="live-time" id="liveClock">--:--:--</div>
+                  <div class="live-date" id="liveDate">...</div>
+                </div>
+                <div class="shift-info">
+                  <span>بداية العمل: <strong id="workStartLabel">09:00</strong></span>
+                  <span>فترة السماح: <strong id="graceLabel">15 دقيقة</strong></span>
+                </div>
+              </div>
+
+              <form id="attendanceForm" class="checkin-form">
+                <div class="form-row two-cols">
+                  <div class="field">
+                    <label for="employeeSelect">اختيار سريع للموظف</label>
+                    <select id="employeeSelect">
+                      <option value="">-- اختر موظفاً أو أدخل الكود --</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="employeeCodeInput">كود الموظف <span class="req">*</span></label>
+                    <input
+                      type="text"
+                      id="employeeCodeInput"
+                      placeholder="مثال: EMP-101"
+                      autocomplete="off"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="attendanceNotes">ملاحظات (اختياري)</label>
+                  <input
+                    type="text"
+                    id="attendanceNotes"
+                    placeholder="مثال: مأمورية خارجية / عمل عن بعد"
+                    autocomplete="off"
+                  />
+                </div>
+
+                <div class="action-buttons">
+                  <button type="button" id="btnCheckIn" class="btn btn-primary">
+                    <span>تسجيل حضور</span>
+                  </button>
+                  <button type="button" id="btnCheckOut" class="btn btn-secondary">
+                    <span>تسجيل انصراف</span>
+                  </button>
+                </div>
+
+                <div id="kioskFeedback" class="feedback hidden" role="status"></div>
+              </form>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+              <div class="stat-card">
+                <span class="stat-label">إجمالي الموظفين</span>
+                <strong class="stat-value" id="statTotal">0</strong>
+              </div>
+              <div class="stat-card stat-success">
+                <span class="stat-label">الحضور اليوم</span>
+                <strong class="stat-value" id="statPresent">0</strong>
+              </div>
+              <div class="stat-card stat-warning">
+                <span class="stat-label">متأخرون</span>
+                <strong class="stat-value" id="statLate">0</strong>
+              </div>
+              <div class="stat-card stat-info">
+                <span class="stat-label">منصرفون</span>
+                <strong class="stat-value" id="statCheckedOut">0</strong>
+              </div>
+              <div class="stat-card stat-muted">
+                <span class="stat-label">لم يسجلوا بعد</span>
+                <strong class="stat-value" id="statAbsent">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Today's Table -->
+          <div class="card table-card">
+            <div class="card-header">
+              <div>
+                <h2>حضور اليوم</h2>
+                <p class="muted" id="todayDateLabel"></p>
+              </div>
+              <div class="header-actions">
+                <input
+                  type="search"
+                  id="todaySearchInput"
+                  class="search-input"
+                  placeholder="بحث بالاسم أو الكود..."
+                />
+                <button type="button" id="btnRefreshToday" class="btn btn-ghost">تحديث</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>الكود</th>
+                    <th>الموظف</th>
+                    <th>القسم</th>
+                    <th>وقت الحضور</th>
+                    <th>وقت الانصراف</th>
+                    <th>مدة العمل</th>
+                    <th>الحالة</th>
+                    <th>ملاحظات</th>
+                  </tr>
+                </thead>
+                <tbody id="todayTableBody">
+                  <tr>
+                    <td colspan="8" class="empty-cell">لا توجد سجلات حضور اليوم حتى الآن</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: HISTORY -->
+        <section id="tab-history" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>سجل الحضور والتقارير</h2>
+                <p class="muted">تصفية السجلات حسب التاريخ أو الموظف وتصديرها إلى Excel (CSV)</p>
+              </div>
+              <button type="button" id="btnExportCsv" class="btn btn-secondary">
+                تصدير CSV
+              </button>
+            </div>
+
+            <form id="historyFilterForm" class="filter-bar">
+              <div class="field">
+                <label for="filterFrom">من تاريخ</label>
+                <input type="date" id="filterFrom" />
+              </div>
+              <div class="field">
+                <label for="filterTo">إلى تاريخ</label>
+                <input type="date" id="filterTo" />
+              </div>
+              <div class="field">
+                <label for="filterEmployee">الموظف</label>
+                <select id="filterEmployee">
+                  <option value="">الكل</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="filterStatus">الحالة</label>
+                <select id="filterStatus">
+                  <option value="">الكل</option>
+                  <option value="present">في الموعد</option>
+                  <option value="late">متأخر</option>
+                </select>
+              </div>
+              <div class="filter-actions">
+                <button type="submit" class="btn btn-primary">بحث</button>
+                <button type="button" id="btnResetFilters" class="btn btn-ghost">إعادة ضبط</button>
+              </div>
+            </form>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>التاريخ</th>
+                    <th>الكود</th>
+                    <th>الموظف</th>
+                    <th>القسم</th>
+                    <th>وقت الحضور</th>
+                    <th>وقت الانصراف</th>
+                    <th>مدة العمل</th>
+                    <th>الحالة</th>
+                    <th>ملاحظات</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                  <tr>
+                    <td colspan="9" class="empty-cell">اختر الفلاتر واضغط بحث لعرض السجل</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: EMPLOYEES -->
+        <section id="tab-employees" class="tab-panel">
+          <div class="employees-layout">
+            <div class="card">
+              <div class="card-header">
+                <h2>إضافة موظف جديد</h2>
+              </div>
+              <form id="addEmployeeForm" class="stack-form">
+                <div class="field">
+                  <label for="empName">اسم الموظف <span class="req">*</span></label>
+                  <input type="text" id="empName" placeholder="مثال: أحمد محمود" required />
+                </div>
+                <div class="field">
+                  <label for="empCode">كود الموظف (اختياري - يُنشأ تلقائياً)</label>
+                  <input type="text" id="empCode" placeholder="مثال: EMP-106" />
+                </div>
+                <div class="field">
+                  <label for="empDepartment">القسم</label>
+                  <input type="text" id="empDepartment" placeholder="مثال: التطوير" value="عام" />
+                </div>
+                <div class="field">
+                  <label for="empPosition">المسمى الوظيفي</label>
+                  <input type="text" id="empPosition" placeholder="مثال: مهندس برمجيات" />
+                </div>
+                <div class="field">
+                  <label for="empPhone">رقم الهاتف</label>
+                  <input type="tel" id="empPhone" placeholder="010xxxxxxxx" />
+                </div>
+                <button type="submit" class="btn btn-primary">إضافة الموظف</button>
+                <div id="employeeFeedback" class="feedback hidden" role="status"></div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>قائمة الموظفين</h2>
+                  <p class="muted">إدارة بيانات الموظفين وحالة التفعيل</p>
+                </div>
+                <input
+                  type="search"
+                  id="empSearchInput"
+                  class="search-input"
+                  placeholder="بحث عن موظف..."
+                />
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>الكود</th>
+                      <th>الاسم</th>
+                      <th>القسم</th>
+                      <th>الوظيفة</th>
+                      <th>الهاتف</th>
+                      <th>الحالة</th>
+                      <th>إجراءات</th>
+                    </tr>
+                  </thead>
+                  <tbody id="employeesTableBody">
+                    <tr>
+                      <td colspan="7" class="empty-cell">جاري التحميل...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

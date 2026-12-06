@@ -1,0 +1,17 @@
+{
+  "name": "employee-attendance-system",
+  "version": "1.0.0",
+  "description": "Employee Attendance & Check-In/Out System with HTML/CSS/JS, Express, and MongoDB",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node src/seed.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^8.9.5"
+  }
+}
