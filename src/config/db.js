@@ -1,3 +1,4 @@
+const dns = require('dns');
 const mongoose = require('mongoose');
 
 let isConnected = false;
@@ -5,6 +6,11 @@ let isConnected = false;
 async function connectDB(uri) {
   if (!uri) {
     throw new Error('MONGODB_URI is not defined in environment variables');
+  }
+
+  // Fallback to public DNS if local resolver refuses mongodb+srv SRV lookups
+  if (uri.startsWith('mongodb+srv://')) {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
   }
 
   mongoose.set('strictQuery', true);
